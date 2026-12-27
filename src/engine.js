@@ -1,4 +1,5 @@
 import {
+  GAME_VERSION,
   STARTING_CASH,
   BASE_FLOOR_CAP,
   SAVE_KEY,
@@ -10,6 +11,7 @@ import {
   CITIES,
   EVENTS,
   ACHIEVEMENTS,
+  CONTRACTS,
   PHASE_LABELS,
 } from './config.js';
 
@@ -30,7 +32,7 @@ export class TowerEngine {
 
   _createFreshState(keepEmpire = null) {
     return {
-      version: 1,
+      version: GAME_VERSION,
       cash: STARTING_CASH,
       lifetimeEarned: keepEmpire ? keepEmpire.lifetimeEarned : 0,
       runEarned: 0,
@@ -40,6 +42,8 @@ export class TowerEngine {
       cityIndex: keepEmpire ? keepEmpire.cityIndex : 0,
       blueprints: keepEmpire ? keepEmpire.blueprints : 0,
       unlockedAchievements: keepEmpire ? [...keepEmpire.unlockedAchievements] : [],
+      contractIndex: keepEmpire ? (keepEmpire.contractIndex || 0) : 0,
+      overdriveCharge: 0,
       buffs: [],
       timeOfDay: 8.0, // 0..24
       lastSaveTs: Date.now(),
@@ -49,6 +53,9 @@ export class TowerEngine {
         eventsResolved: keepEmpire ? keepEmpire.stats.eventsResolved : 0,
         prestiges: keepEmpire ? keepEmpire.stats.prestiges : 0,
         clicks: keepEmpire ? keepEmpire.stats.clicks : 0,
+        swaps: keepEmpire ? (keepEmpire.stats.swaps || 0) : 0,
+        overdrives: keepEmpire ? (keepEmpire.stats.overdrives || 0) : 0,
+        contractsCompleted: keepEmpire ? (keepEmpire.stats.contractsCompleted || 0) : 0,
       },
     };
   }
@@ -79,6 +86,13 @@ export class TowerEngine {
       hasMetro: false,
       hasSpire: false,
       hasHelipad: false,
+      hasNeonFacade: false,
+      hasSkyBridge: false,
+      hasGoldCabs: false,
+      overdriveActive: false,
+      overdriveRemaining: 0,
+      overdriveMult: 2.0,
+      overdriveDuration: 20,
     };
   }
 
@@ -146,6 +160,9 @@ export class TowerEngine {
     let vipMult = 1;
     let vipFreqMult = 1;
     let autoVip = false;
+    let nightEveningBonus = 0;
+    let overdriveMult = 2.0;
+    let overdriveDuration = 20;
     const catBonus = { commercial: 0, hospitality: 0, tech: 0, luxury: 0 };
 
     for (const uId of s.upgrades) {
@@ -160,6 +177,9 @@ export class TowerEngine {
       if (u.vipMult) vipMult *= u.vipMult;
       if (u.vipFreqMult) vipFreqMult *= u.vipFreqMult;
       if (u.autoVip) autoVip = true;
+      if (u.nightEveningBonus) nightEveningBonus += u.nightEveningBonus;
+      if (u.overdriveMult) overdriveMult = Math.max(overdriveMult, u.overdriveMult);
+      if (u.overdriveDuration) overdriveDuration = Math.max(overdriveDuration, u.overdriveDuration);
       if (u.categoryBonus) {
         for (const [k, v] of Object.entries(u.categoryBonus)) {
           catBonus[k] = (catBonus[k] || 0) + v;
@@ -193,6 +213,7 @@ export class TowerEngine {
     }
 
     const boardroomCount = s.floors.filter((f) => f.typeId === 'exec_boardroom').length;
+    const aiCoreCount = s.floors.filter((f) => f.typeId === 'ai_core').length;
     const hasHelipad = s.floors.some((f) => f.typeId === 'skydeck_helipad');
 
     // Achievement bonus
@@ -210,12 +231,19 @@ export class TowerEngine {
     // Active timed buffs
     let activeBuffMult = 1;
     let activeBuffLabel = null;
+    let overdriveActive = false;
+    let overdriveRemaining = 0;
     for (const b of s.buffs) {
       if (b.remaining > 0) {
         activeBuffMult *= b.mult;
         activeBuffLabel = b.label;
+        if (b.isOverdrive) {
+          overdriveActive = true;
+          overdriveRemaining = Math.max(overdriveRemaining, b.remaining);
+        }
       }
     }
+    const nightFacadeMult = (nightEveningBonus > 0 && (phase === 'evening' || phase === 'night')) ? 1 + nightEveningBonus : 1;
 
     // Synergy computation
     const synergyLinks = [];
@@ -301,6 +329,21 @@ export class TowerEngine {
           badges.push({ label: 'VIP Wellness', pct: 25 });
           addLink(neighbor.floorNum, floorNum, 'VIP Spa +25%', 25);
         }
+        if (def.id === 'skyline_club' && (neighbor.typeId === 'sky_spa' || neighbor.typeId === 'holo_arcade')) {
+          synBonus += 0.30;
+          badges.push({ label: 'Afterparty Hub', pct: 30 });
+          addLink(neighbor.floorNum, floorNum, 'Club +30%', 30);
+        }
+        if ((def.id === 'sky_spa' || def.id === 'holo_arcade') && neighbor.typeId === 'skyline_club') {
+          synBonus += 0.30;
+          badges.push({ label: 'Afterparty Hub', pct: 30 });
+          addLink(floorNum, neighbor.floorNum, 'Club +30%', 30);
+        }
+        if (def.id === 'ai_core' && neighbor.typeId === 'quantum_vault') {
+          synBonus += 0.35;
+          badges.push({ label: 'Neural Cluster', pct: 35 });
+          addLink(neighbor.floorNum, floorNum, 'Neural +35%', 35);
+        }
       }
 
       // Positional bonuses
@@ -324,11 +367,19 @@ export class TowerEngine {
         badges.push({ label: 'Boardroom Leadership', pct: brPct });
       }
 
+      // AI Research Core global Tech boost
+      if (aiCoreCount > 0 && def.category === 'tech') {
+        const aiPct = aiCoreCount * 10;
+        synBonus += aiPct / 100;
+        badges.push({ label: 'AI Acceleration', pct: aiPct });
+      }
+
       // Peak phase boost
       let phaseMult = 1.0;
       if (def.peakPhase && def.peakPhase === phase) {
-        phaseMult = 1.2;
-        badges.push({ label: PHASE_LABELS[phase], pct: 20 });
+        const pBonus = def.peakBonus ?? 0.2;
+        phaseMult = 1 + pBonus;
+        badges.push({ label: PHASE_LABELS[phase], pct: Math.round(pBonus * 100) });
       }
 
       const levelMult = Math.pow(1.42, floor.level - 1);
@@ -340,6 +391,7 @@ export class TowerEngine {
         baseAtLevel *
         synMult *
         phaseMult *
+        nightFacadeMult *
         categoryMult *
         elevatorEfficiency *
         starMult *
@@ -393,6 +445,13 @@ export class TowerEngine {
       hasMetro: this.hasUpgrade('underground_metro'),
       hasSpire: this.hasUpgrade('spire_crown'),
       hasHelipad,
+      hasNeonFacade: this.hasUpgrade('neon_facade'),
+      hasSkyBridge: this.hasUpgrade('sky_bridge'),
+      hasGoldCabs: this.hasUpgrade('golden_elevators'),
+      overdriveActive,
+      overdriveRemaining,
+      overdriveMult,
+      overdriveDuration,
     };
 
     if (checkProgress) {
@@ -484,6 +543,126 @@ export class TowerEngine {
     return { ok: true, level: floor.level };
   }
 
+  previewBuildSynergies(typeId) {
+    const def = FLOOR_MAP[typeId];
+    if (!def) return [];
+    const n = this.state.floors.length;
+    const nextFloorNum = n + 1;
+    const topFloor = n > 0 ? this.state.floors[n - 1] : null;
+    const hints = [];
+
+    if (topFloor) {
+      const t = topFloor.typeId;
+      if (def.id === 'coffee_bar' && (t === 'indie_studio' || t === 'fintech_floor')) hints.push(`Caffeine +25% (F${n})`);
+      if ((def.id === 'indie_studio' || def.id === 'fintech_floor') && t === 'coffee_bar') hints.push(`Caffeine +25% (F${n})`);
+      if (def.id === 'boutique_retail' && (t === 'bistro' || t === 'holo_arcade')) hints.push(`Foot Traffic +25% (F${n})`);
+      if ((def.id === 'bistro' || def.id === 'holo_arcade') && t === 'boutique_retail') hints.push(`Foot Traffic +25% (F${n})`);
+      if ((def.id === 'bistro' && t === 'holo_arcade') || (def.id === 'holo_arcade' && t === 'bistro')) hints.push(`Night Out +25% (F${n})`);
+      if (t === 'sky_garden' && def.id !== 'sky_garden') hints.push(`Eco +20% (F${n})`);
+      if (def.id === 'sky_garden' && t !== 'sky_garden') hints.push(`Boosts F${n} +20%`);
+      if (t === 'quantum_vault' && (def.id === 'fintech_floor' || def.id === 'indie_studio' || def.id === 'ai_core')) hints.push(`Quantum +35% (F${n})`);
+      if (def.id === 'quantum_vault' && (t === 'fintech_floor' || t === 'indie_studio' || t === 'ai_core')) hints.push(`Boosts F${n} +35%`);
+      if ((def.id === 'sky_spa' && t === 'penthouse') || (def.id === 'penthouse' && t === 'sky_spa')) hints.push(`VIP Spa +25% (F${n})`);
+      if ((def.id === 'skyline_club' && (t === 'sky_spa' || t === 'holo_arcade')) || ((def.id === 'sky_spa' || def.id === 'holo_arcade') && t === 'skyline_club')) {
+        hints.push(`Club +30% (F${n})`);
+      }
+    }
+
+    if (def.id === 'boutique_retail' && nextFloorNum <= 3) hints.push('Prime Ground +30%');
+    if (def.id === 'penthouse') hints.push('Skyline View +20%');
+    if (def.id === 'exec_boardroom') hints.push('All Comm/Tech +8%');
+    if (def.id === 'ai_core') hints.push('All Tech +10%');
+    if (def.id === 'skydeck_helipad') hints.push('Top 3 Floors +25%');
+
+    return hints;
+  }
+
+  moveFloor(floorNum, delta) {
+    const idx = floorNum - 1;
+    const targetIdx = idx + delta;
+    if (idx < 0 || idx >= this.state.floors.length) return { ok: false, reason: 'Floor not found' };
+    if (targetIdx < 0 || targetIdx >= this.state.floors.length) return { ok: false, reason: 'Cannot move further' };
+
+    const prevSyns = this.economy.synergyLinks.length;
+    const temp = this.state.floors[idx];
+    this.state.floors[idx] = this.state.floors[targetIdx];
+    this.state.floors[targetIdx] = temp;
+    this.state.stats.swaps = (this.state.stats.swaps || 0) + 1;
+
+    this.recalculateEconomy();
+    const newSyns = this.economy.synergyLinks.length;
+    this._emit('floorMoved', {
+      fromFloor: floorNum,
+      toFloor: targetIdx + 1,
+      newSynergy: newSyns > prevSyns,
+    });
+    this.save();
+    return { ok: true, newFloorNum: targetIdx + 1, newSynergy: newSyns > prevSyns };
+  }
+
+  _addOverdriveCharge(amount) {
+    if (this.economy.overdriveActive) return false;
+    this.state.overdriveCharge = Math.min(100, (this.state.overdriveCharge || 0) + amount);
+    if (this.state.overdriveCharge >= 100) {
+      this.state.overdriveCharge = 0;
+      const mult = this.economy.overdriveMult;
+      const duration = this.economy.overdriveDuration;
+      this.state.buffs.push({
+        label: `OVERDRIVE ${mult.toFixed(1)}×`,
+        mult,
+        remaining: duration,
+        total: duration,
+        isOverdrive: true,
+      });
+      this.state.stats.overdrives = (this.state.stats.overdrives || 0) + 1;
+      this.recalculateEconomy();
+      this._emit('overdriveTriggered', { mult, duration });
+      return true;
+    }
+    return false;
+  }
+
+  getCurrentContract() {
+    const idx = this.state.contractIndex || 0;
+    if (idx >= CONTRACTS.length) return null;
+    const contract = CONTRACTS[idx];
+    const current = contract.progress(this.state, this.economy);
+    return {
+      contract,
+      current,
+      target: contract.target,
+      complete: current >= contract.target,
+      index: idx,
+      total: CONTRACTS.length,
+    };
+  }
+
+  claimContract() {
+    const info = this.getCurrentContract();
+    if (!info || !info.complete) return { ok: false, reason: 'Contract not complete yet' };
+
+    const { contract } = info;
+    let cashReward = 0;
+    let bpReward = 0;
+    if (contract.rewardCash) {
+      cashReward = contract.rewardCash;
+      this.state.cash += cashReward;
+      this.state.lifetimeEarned += cashReward;
+      this.state.runEarned += cashReward;
+    }
+    if (contract.rewardBlueprints) {
+      bpReward = contract.rewardBlueprints;
+      this.state.blueprints += bpReward;
+    }
+
+    this.state.contractIndex = (this.state.contractIndex || 0) + 1;
+    this.state.stats.contractsCompleted = (this.state.stats.contractsCompleted || 0) + 1;
+    this.recalculateEconomy();
+    this._emit('contractClaimed', { contract, cashReward, bpReward });
+    this.save();
+    return { ok: true, contract, cashReward, bpReward };
+  }
+
   demolishFloor(floorNum) {
     if (floorNum < 1 || floorNum > this.state.floors.length) {
       return { ok: false, reason: 'Floor not found' };
@@ -525,6 +704,7 @@ export class TowerEngine {
     this.state.lifetimeEarned += amount;
     this.state.runEarned += amount;
     this.state.stats.clicks += 1;
+    this._addOverdriveCharge(14);
     this._emit('cashCollected', { floorNum, amount, source: 'floor' });
     return { ok: true, amount };
   }
@@ -557,6 +737,7 @@ export class TowerEngine {
     this.state.lifetimeEarned += vip.reward;
     this.state.runEarned += vip.reward;
     this.state.stats.vipsCollected += 1;
+    this._addOverdriveCharge(25);
     this._checkAchievements();
     this._emit('vipCollected', { vip, amount: vip.reward });
     return { ok: true, amount: vip.reward, vip };
@@ -648,6 +829,7 @@ export class TowerEngine {
       cityIndex: newCityIndex,
       blueprints: newBlueprints,
       unlockedAchievements: [...this.state.unlockedAchievements],
+      contractIndex: this.state.contractIndex || 0,
       stats: {
         ...this.state.stats,
         prestiges: (this.state.stats.prestiges || 0) + 1,
@@ -683,6 +865,11 @@ export class TowerEngine {
 
     if (prevPhase !== newPhase || buffsChanged) {
       this.recalculateEconomy();
+    }
+
+    // Gentle Overdrive meter decay when inactive
+    if (!this.economy.overdriveActive && this.state.overdriveCharge > 0) {
+      this.state.overdriveCharge = Math.max(0, this.state.overdriveCharge - 2.5 * dt);
     }
 
     // Passive income
@@ -762,6 +949,9 @@ export class TowerEngine {
     this.state = {
       ...fresh,
       ...parsed,
+      version: GAME_VERSION,
+      contractIndex: typeof parsed.contractIndex === 'number' ? parsed.contractIndex : 0,
+      overdriveCharge: typeof parsed.overdriveCharge === 'number' ? parsed.overdriveCharge : 0,
       floors: Array.isArray(parsed.floors) ? parsed.floors.filter((f) => FLOOR_MAP[f.typeId]) : [],
       upgrades: Array.isArray(parsed.upgrades) ? parsed.upgrades.filter((id) => UPGRADE_MAP[id]) : [],
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : [],
@@ -822,4 +1012,4 @@ export class TowerEngine {
   }
 }
 
-export { FLOOR_TYPES, UPGRADES, STAR_MILESTONES, CITIES, ACHIEVEMENTS };
+export { FLOOR_TYPES, UPGRADES, STAR_MILESTONES, CITIES, ACHIEVEMENTS, CONTRACTS };

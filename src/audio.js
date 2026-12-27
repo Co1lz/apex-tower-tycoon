@@ -90,4 +90,21 @@ export class AudioSynth {
     this._tone(210, 0.18, 'sawtooth', 0.06, 0, 70);
     this._tone(120, 0.24, 'triangle', 0.08, 0.06, 48);
   }
+
+  playOverdrive() {
+    this._tone(330, 0.14, 'sawtooth', 0.055, 0, 440);
+    this._tone(440, 0.16, 'triangle', 0.075, 0.07, 659.25);
+    this._tone(659.25, 0.28, 'sine', 0.09, 0.15, 987.77);
+  }
+
+  playContract() {
+    this._tone(587.33, 0.12, 'triangle', 0.08, 0);
+    this._tone(880, 0.14, 'triangle', 0.08, 0.07);
+    this._tone(1174.66, 0.26, 'sine', 0.08, 0.14);
+  }
+
+  playSwap() {
+    this._tone(240, 0.07, 'triangle', 0.06, 0, 360);
+    this._tone(360, 0.08, 'sine', 0.05, 0.05, 280);
+  }
 }

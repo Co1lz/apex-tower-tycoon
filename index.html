@@ -20,7 +20,10 @@
       <div class="brand-cluster">
         <img src="./icon.svg" alt="Apex Tower logo" class="brand-logo" width="34" height="34" />
         <div class="brand-text">
-          <div class="brand-title">APEX TOWER</div>
+          <div class="brand-title-row">
+            <span class="brand-title">APEX TOWER</span>
+            <button id="btn-changelog" class="version-pill" title="What's New in v1.1">v1.1</button>
+          </div>
           <div class="brand-subtitle" id="hud-city-badge">Solstice Bay · 1×</div>
         </div>
       </div>
@@ -80,6 +83,11 @@
           <div class="blueprint-pill hidden" id="blueprint-pill" title="Permanent Blueprint Multiplier">
             📐 <span id="blueprint-count">0</span> BP
           </div>
+          <button class="contract-pill hidden" id="contract-pill" title="Active Executive Contract — click when ready to claim!"></button>
+          <div class="overdrive-pill hidden" id="overdrive-pill" title="Click floors or collect VIPs to trigger Overdrive Rush!">
+            <span id="overdrive-label">🔥 0%</span>
+            <div class="overdrive-bar-bg"><div class="overdrive-bar-fill" id="overdrive-bar-fill"></div></div>
+          </div>
         </div>
 
         <!-- Floating Floor Inspector -->
@@ -117,7 +125,13 @@
             <button id="insp-upgrade" class="btn btn-gold btn-block">
               Upgrade · <span id="insp-upgrade-cost" class="tabular-nums">$560</span>
             </button>
-            <button id="insp-collect" class="btn btn-cyan btn-sm" title="Quick Cash Boost">
+            <button id="insp-move-up" class="btn btn-ghost btn-sm" title="Swap with floor above">
+              ▲ Up
+            </button>
+            <button id="insp-move-down" class="btn btn-ghost btn-sm" title="Swap with floor below">
+              ▼ Down
+            </button>
+            <button id="insp-collect" class="btn btn-cyan btn-sm" title="Quick Cash Boost + Overdrive Charge">
               Collect Bonus
             </button>
             <button id="insp-demolish" class="btn btn-danger btn-sm" title="Refund 60% of total invested cost">
@@ -165,6 +179,7 @@
               <div class="sel-meta">
                 <div class="sel-name" id="sel-name">Artisan Coffee Bar</div>
                 <div class="sel-sub" id="sel-sub">Floor #1 · +$14/s</div>
+                <div class="sel-preview hidden" id="sel-preview"></div>
               </div>
             </div>
             <button id="btn-build-selected" class="btn btn-gold btn-sm tabular-nums">
@@ -266,6 +281,21 @@
         </div>
       </div>
       <button id="btn-guide-ok" class="btn btn-gold btn-block">Start Building</button>
+    </div>
+  </div>
+
+  <!-- What's New v1.1 Modal -->
+  <div id="modal-changelog" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
+    <div class="modal-card guide-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-eyebrow">VERSION 1.1 · SKYLINE EXPANSION</div>
+          <h2 id="changelog-title">What's New in Apex Tower</h2>
+        </div>
+        <button id="btn-close-changelog" class="insp-close-btn" aria-label="Close Changelog">✕</button>
+      </div>
+      <div id="changelog-list" class="changelog-list"></div>
+      <button id="btn-changelog-ok" class="btn btn-gold btn-block">Awesome, Let's Build!</button>
     </div>
   </div>
 

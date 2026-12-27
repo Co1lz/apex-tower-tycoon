@@ -313,7 +313,7 @@ export class TowerRenderer {
     // Update elevators
     const nFloors = this.engine.state.floors.length;
     const shafts = this.engine.economy.shafts;
-    const speed = 78 * this.engine.economy.cabSpeedMult;
+    const speed = 78 * this.engine.economy.cabSpeedMult * (this.engine.economy.overdriveActive ? 1.45 : 1);
     for (let i = 0; i < shafts; i++) {
       const el = this.elevators[i];
       if (nFloors === 0) {
@@ -693,6 +693,55 @@ export class TowerRenderer {
       }
     }
 
+    // Animated Neon Architectural Facade Strips (v1.1)
+    if (this.engine.economy.hasNeonFacade && floors.length > 0) {
+      const topY = this.getFloorY(floors.length);
+      const totalH = -topY;
+      const hue = (this.time * 40) % 360;
+      const alpha = isNight ? 0.92 : 0.48;
+      const neonColor = `hsla(${hue.toFixed(0)}, 92%, 66%, ${alpha})`;
+      ctx.save();
+      ctx.fillStyle = neonColor;
+      ctx.shadowColor = neonColor;
+      ctx.shadowBlur = isNight ? 18 : 8;
+      ctx.fillRect(x0 - 2, topY, 4, totalH);
+      ctx.fillRect(x0 + TOWER_W - 2, topY, 4, totalH);
+      ctx.restore();
+    }
+
+    // Skyway Concourse Bridge (v1.1)
+    if (this.engine.economy.hasSkyBridge && floors.length >= 3) {
+      const by = this.getFloorY(3) + 18;
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 232, 255, 0.16)';
+      ctx.strokeStyle = '#38e8ff';
+      ctx.lineWidth = 2;
+      ctx.fillRect(x0 - 240, by, 240, 22);
+      ctx.strokeRect(x0 - 240, by, 240, 22);
+      // Moving commuter lights along skybridge
+      for (let i = 0; i < 4; i++) {
+        const lx = x0 - 240 + ((this.time * 60 + i * 62) % 236);
+        ctx.fillStyle = '#ffe082';
+        ctx.beginPath();
+        ctx.arc(lx, by + 11, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Overdrive Rush Exterior Pulse (v1.1)
+    if (this.engine.economy.overdriveActive && floors.length > 0) {
+      const topY = this.getFloorY(floors.length);
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 8);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 224, 130, ${(0.55 + pulse * 0.4).toFixed(2)})`;
+      ctx.lineWidth = 4 + pulse * 2;
+      ctx.shadowColor = '#38e8ff';
+      ctx.shadowBlur = 18;
+      ctx.strokeRect(x0 - 5, topY - 4, TOWER_W + 10, -topY + 6);
+      ctx.restore();
+    }
+
     // Spire Crown if owned
     if (this.engine.economy.hasSpire && floors.length > 0) {
       const topY = this.getFloorY(floors.length);
@@ -840,6 +889,76 @@ export class TowerRenderer {
           }
         }
         break;
+      case 'skyline_club': {
+        // Sweeping magenta/cyan laser beams + pulsing dancefloor lights + DJ booth
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0 + 6, y + 4, TOWER_W - 12, FLOOR_H - 10);
+        ctx.clip();
+        for (let i = 0; i < 4; i++) {
+          const originX = x0 + 48 + i * 82;
+          const angle = Math.sin(t * (2.4 + i * 0.4) + i) * 0.65;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(244, 114, 182, 0.35)' : 'rgba(56, 232, 255, 0.32)';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(originX, y + 6);
+          ctx.lineTo(originX + Math.sin(angle) * 70, base);
+          ctx.stroke();
+        }
+        ctx.restore();
+        // DJ booth
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(-38, base - 20, 76, 20);
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(-34, base - 22, 68, 3);
+        // Dancefloor tiles
+        for (let i = 0; i < 8; i++) {
+          const tx = x0 + 36 + i * 33;
+          const lit = Math.sin(t * 6 + i * 1.3) > 0;
+          ctx.fillStyle = lit ? (i % 2 === 0 ? '#f472b6' : '#38e8ff') : '#312e81';
+          ctx.fillRect(tx, base - 6, 26, 6);
+        }
+        break;
+      }
+      case 'ai_core': {
+        // Glowing neural constellation nodes + central holographic orb
+        const nodes = [
+          [x0 + 62, y + 26], [x0 + 106, y + 44], [x0 + 140, y + 24],
+          [x0 + 210, y + 28], [x0 + 252, y + 46], [x0 + 288, y + 24],
+        ];
+        ctx.strokeStyle = 'rgba(56, 232, 255, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < nodes.length - 1; i++) {
+          if (i === 2) continue;
+          ctx.beginPath();
+          ctx.moveTo(nodes[i][0], nodes[i][1]);
+          ctx.lineTo(nodes[i + 1][0], nodes[i + 1][1]);
+          ctx.stroke();
+        }
+        for (let i = 0; i < nodes.length; i++) {
+          const p = 2.8 + Math.sin(t * 4 + i * 1.1) * 1.2;
+          ctx.fillStyle = i % 2 === 0 ? '#38e8ff' : '#a78bfa';
+          ctx.beginPath();
+          ctx.arc(nodes[i][0], nodes[i][1], p, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Central holographic orb
+        const orbR = 12 + Math.sin(t * 3.5) * 2;
+        const g = ctx.createRadialGradient(0, y + 38, 2, 0, y + 38, orbR * 1.8);
+        g.addColorStop(0, 'rgba(56, 232, 255, 0.9)');
+        g.addColorStop(0.5, 'rgba(99, 102, 241, 0.45)');
+        g.addColorStop(1, 'rgba(99, 102, 241, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, y + 38, orbR * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#7ef2ff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, y + 38, orbR, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      }
       case 'sky_spa':
         // Glowing infinity pool water
         ctx.fillStyle = '#0ea5e9';
@@ -910,14 +1029,33 @@ export class TowerRenderer {
       const y1 = this.getFloorY(l.fromFloor) + FLOOR_H * 0.5;
       const y2 = this.getFloorY(l.toFloor) + FLOOR_H * 0.5;
       const midY = (y1 + y2) * 0.5;
-      const bulge = 18 + Math.abs(l.fromFloor - l.toFloor) * 8;
+      const bulge = 20 + Math.abs(l.fromFloor - l.toFloor) * 9;
+      const cpX = xRight + bulge;
+      const apexX = xRight + bulge * 0.5;
 
       ctx.strokeStyle = `rgba(52, 211, 153, ${(0.35 + pulse * 0.5).toFixed(2)})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(xRight, y1);
-      ctx.quadraticCurveTo(xRight + bulge, midY, xRight, y2);
+      ctx.quadraticCurveTo(cpX, midY, xRight, y2);
       ctx.stroke();
+
+      // Percentage badge at arc apex (v1.1)
+      if (l.bonusPct) {
+        ctx.fillStyle = 'rgba(6, 28, 22, 0.92)';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(apexX - 15, midY - 8, 30, 16, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '700 8.5px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`+${l.bonusPct}%`, apexX, midY + 0.5);
+        ctx.textBaseline = 'alphabetic';
+      }
     }
   }
 
@@ -936,12 +1074,25 @@ export class TowerRenderer {
       ctx.lineWidth = 1;
       ctx.strokeRect(sx, topY, SHAFT_W, totalH);
 
-      // Cab
+      // Cab (Panoramic Gold Cabs upgrade v1.1)
       const cabY = this.elevators[i].y;
-      ctx.fillStyle = '#38e8ff';
-      ctx.fillRect(sx + 2, cabY, SHAFT_W - 4, 22);
-      ctx.fillStyle = '#ffe082';
-      ctx.fillRect(sx + 3.5, cabY + 4, SHAFT_W - 7, 10);
+      if (this.engine.economy.hasGoldCabs) {
+        const tg = ctx.createLinearGradient(sx, cabY - 26, sx, cabY + 26);
+        tg.addColorStop(0, 'rgba(245, 196, 81, 0)');
+        tg.addColorStop(0.5, 'rgba(245, 196, 81, 0.32)');
+        tg.addColorStop(1, 'rgba(245, 196, 81, 0)');
+        ctx.fillStyle = tg;
+        ctx.fillRect(sx + 3, cabY - 26, SHAFT_W - 6, 74);
+        ctx.fillStyle = '#f5c451';
+        ctx.fillRect(sx + 2, cabY, SHAFT_W - 4, 22);
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(sx + 3.5, cabY + 4, SHAFT_W - 7, 10);
+      } else {
+        ctx.fillStyle = '#38e8ff';
+        ctx.fillRect(sx + 2, cabY, SHAFT_W - 4, 22);
+        ctx.fillStyle = '#ffe082';
+        ctx.fillRect(sx + 3.5, cabY + 4, SHAFT_W - 7, 10);
+      }
     }
   }
 

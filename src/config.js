@@ -1,3 +1,4 @@
+export const GAME_VERSION = '1.1';
 export const STARTING_CASH = 1200;
 export const BASE_FLOOR_CAP = 8;
 export const SAVE_KEY = 'apex_tower_tycoon_save_v1';
@@ -120,8 +121,24 @@ export const FLOOR_TYPES = [
     starsReq: 3,
     color: '#0f766e',
     accent: '#5eead4',
-    synergyHint: 'Boosts adjacent FinTech & Indie Studio by +35% · Steady 24/7',
+    synergyHint: 'Boosts adjacent FinTech, Indie Studio & AI Core by +35% · Steady 24/7',
     peakPhase: null,
+  },
+  {
+    id: 'skyline_club',
+    name: 'Skyline Nightclub',
+    category: 'hospitality',
+    icon: '🪩',
+    cost: 190000,
+    costScale: 1.37,
+    baseIncome: 4600,
+    tenants: 38,
+    starsReq: 3,
+    color: '#db2777',
+    accent: '#f472b6',
+    synergyHint: '+30% adjacent Sky Spa or Holo-Arcade · Night peak +35%',
+    peakPhase: 'night',
+    peakBonus: 0.35,
   },
   {
     id: 'sky_spa',
@@ -135,7 +152,7 @@ export const FLOOR_TYPES = [
     starsReq: 3,
     color: '#0284c7',
     accent: '#38e8ff',
-    synergyHint: '+25% adjacent Penthouse or Sky Garden · Evening peak +20%',
+    synergyHint: '+25% adjacent Penthouse or Sky Garden · +30% Skyline Club · Evening peak',
     peakPhase: 'evening',
   },
   {
@@ -151,6 +168,21 @@ export const FLOOR_TYPES = [
     color: '#b45309',
     accent: '#f5c451',
     synergyHint: 'Grants +8% global multiplier to ALL Commercial & Tech floors',
+    peakPhase: null,
+  },
+  {
+    id: 'ai_core',
+    name: 'AI Research Core',
+    category: 'tech',
+    icon: '🧠',
+    cost: 1100000,
+    costScale: 1.4,
+    baseIncome: 24000,
+    tenants: 28,
+    starsReq: 4,
+    color: '#4f46e5',
+    accent: '#38e8ff',
+    synergyHint: '+35% adjacent Quantum Vault · +10% global boost to ALL Tech floors',
     peakPhase: null,
   },
   {
@@ -346,6 +378,45 @@ export const UPGRADES = [
     cost: 950000,
     effectText: 'Illuminated golden spire · +40% global income & prestige flair',
     globalMult: 0.40,
+  },
+  {
+    id: 'neon_facade',
+    name: 'Neon Architectural Lighting',
+    category: 'Infrastructure',
+    icon: '🌈',
+    cost: 9500,
+    effectText: 'Animated tower neon edge strips · +18% Evening & Night income',
+    nightEveningBonus: 0.18,
+  },
+  {
+    id: 'sky_bridge',
+    name: 'Skyway Concourse',
+    category: 'Structure',
+    icon: '🌉',
+    cost: 45000,
+    effectText: 'Elevated glass skybridge · +15% Commercial & Hospitality income',
+    categoryBonus: { commercial: 0.15, hospitality: 0.15 },
+  },
+  {
+    id: 'golden_elevators',
+    name: 'Panoramic Gold Cabs',
+    category: 'Elevators',
+    icon: '✨',
+    cost: 350000,
+    requires: 'elevator_shaft_3',
+    effectText: 'Gold-plated cabs with trails · +20% Lift Efficiency cap & +140 capacity',
+    effCapBonus: 0.20,
+    liftCapacity: 140,
+  },
+  {
+    id: 'quantum_overdrive',
+    name: 'Hyper-Rush Capacitors',
+    category: 'Automation',
+    icon: '🔥',
+    cost: 650000,
+    effectText: 'Overdrive Rush lasts 30s (up from 20s) and boosts income to 2.5×',
+    overdriveMult: 2.5,
+    overdriveDuration: 30,
   },
 ];
 
@@ -550,6 +621,34 @@ export const ACHIEVEMENTS = [
   { id: 'vip_5', icon: '🚁', title: 'Red Carpet', desc: 'Collect 5 VIP arrivals.', bonus: 0.04, check: (s) => (s.stats.vipsCollected || 0) >= 5 },
   { id: 'helipad_owner', icon: '🛰️', title: 'Orbital Access', desc: 'Build the Orbital Skydeck & Helipad.', bonus: 0.06, check: (s) => s.floors.some((f) => f.typeId === 'skydeck_helipad') },
   { id: 'first_prestige', icon: '🌎', title: 'Multi-City Mogul', desc: 'Prestige into a new city.', bonus: 0.08, check: (s) => (s.stats.prestiges || 0) >= 1 },
+  { id: 'architect_swap', icon: '🔀', title: 'Floor Shuffler', desc: 'Reorder any floor with Up/Down controls.', bonus: 0.02, check: (s) => (s.stats.swaps || 0) >= 1 },
+  { id: 'overdrive_3', icon: '🔥', title: 'Overdrive Mogul', desc: 'Trigger Overdrive Rush 3 times.', bonus: 0.04, check: (s) => (s.stats.overdrives || 0) >= 3 },
+  { id: 'contract_5', icon: '📋', title: 'Contract Closer', desc: 'Claim 5 Executive Contracts.', bonus: 0.04, check: (s) => (s.stats.contractsCompleted || 0) >= 5 },
+];
+
+export const CONTRACTS = [
+  { id: 'c_first_floor', title: 'First Tenant', desc: 'Build 1 floor', target: 1, rewardCash: 350, progress: (s) => s.floors.length },
+  { id: 'c_first_syn', title: 'Caffeine Buzz', desc: 'Activate 1 floor synergy', target: 1, rewardCash: 850, progress: (s, eco) => eco.synergyLinks.length },
+  { id: 'c_four_floors', title: 'Rising Tower', desc: 'Reach 4 floors', target: 4, rewardCash: 2200, progress: (s) => s.floors.length },
+  { id: 'c_shaft_2', title: 'Express Lift', desc: 'Buy Elevator Shaft II', target: 1, rewardCash: 3500, progress: (s) => (s.upgrades.includes('elevator_shaft_2') ? 1 : 0) },
+  { id: 'c_upgrade_lv3', title: 'Luxury Fitout', desc: 'Upgrade any floor to Lv. 3', target: 3, rewardCash: 5500, progress: (s) => s.floors.reduce((m, f) => Math.max(m, f.level || 1), 0) },
+  { id: 'c_three_syn', title: 'Synergy Architect', desc: 'Have 3 active synergies at once', target: 3, rewardCash: 14000, progress: (s, eco) => eco.synergyLinks.length },
+  { id: 'c_star_2', title: 'Midtown Icon', desc: 'Reach ★2 Rating', target: 2, rewardCash: 30000, progress: (s) => s.stars },
+  { id: 'c_vip_2', title: 'VIP Hospitality', desc: 'Collect 2 VIP arrivals', target: 2, rewardCash: 45000, progress: (s) => s.stats.vipsCollected || 0 },
+  { id: 'c_ten_floors', title: 'Skyline Presence', desc: 'Reach 10 floors', target: 10, rewardCash: 110000, progress: (s) => s.floors.length },
+  { id: 'c_quantum', title: 'Quantum Backbone', desc: 'Build a Quantum Server Vault', target: 1, rewardCash: 260000, progress: (s) => s.floors.filter((f) => f.typeId === 'quantum_vault').length },
+  { id: 'c_penthouse', title: 'Cloud Living', desc: 'Build a Luxury Penthouse', target: 1, rewardCash: 1400000, progress: (s) => s.floors.filter((f) => f.typeId === 'penthouse').length },
+  { id: 'c_star_5', title: 'Apex Monument', desc: 'Reach ★5 Star Rating', target: 5, rewardBlueprints: 2, progress: (s) => s.stars },
+];
+
+export const CHANGELOG_V1_1 = [
+  { icon: '🪩', title: 'Skyline Nightclub (★3)', desc: 'Pulsing dancefloor & laser beams. +30% with Sky Spa/Holo-Arcade and +35% Night Peak.' },
+  { icon: '🧠', title: 'AI Research Core (★4)', desc: 'Holographic neural hub. +35% with Quantum Vault and +10% global boost to ALL Tech floors.' },
+  { icon: '🔀', title: 'Floor Reordering', desc: 'Move any built floor ▲ Up or ▼ Down in the Floor Inspector to optimize adjacency synergies.' },
+  { icon: '🔥', title: 'Overdrive Rush Meter', desc: 'Click floors or collect VIPs to charge Overdrive Rush for a 2.0× income burst (2.5× with Hyper-Rush Capacitors).' },
+  { icon: '📋', title: '12 Executive Contracts', desc: 'Sequential objectives displayed on the canvas with instant cash & Blueprint rewards.' },
+  { icon: '🌈', title: '4 New Visual Upgrades', desc: 'Neon Architectural Lighting, Skyway Concourse bridge, Panoramic Gold Cabs & Hyper-Rush Capacitors.' },
+  { icon: '✨', title: 'Live Synergy Previews', desc: 'See which adjacent synergies will ignite BEFORE you build, plus % badges directly on tower synergy arcs.' },
 ];
 
 export const PHASE_LABELS = {

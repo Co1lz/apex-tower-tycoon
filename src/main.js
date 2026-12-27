@@ -5,6 +5,7 @@ import {
   STAR_MILESTONES,
   CITIES,
   ACHIEVEMENTS,
+  CHANGELOG_V1_1,
   formatMoney,
   formatRate,
 } from './config.js';
@@ -57,6 +58,30 @@ const engine = new TowerEngine({
     renderer.setSelectedFloor(null);
     $('floor-inspector').classList.add('hidden');
     showToast(`Demolished ${def.name} · Refunded ${formatMoney(refund)}`, 'danger');
+    renderUILists();
+  },
+  floorMoved({ toFloor, newSynergy }) {
+    audio.playSwap();
+    inspectedFloorNum = toFloor;
+    renderer.setSelectedFloor(toFloor);
+    renderer.triggerBuildBurst(toFloor, newSynergy ? '#34d399' : '#38e8ff');
+    if (newSynergy) {
+      audio.playSynergy();
+      showToast(`✨ Floor swapped to #${toFloor} — NEW synergy ignited!`, 'emerald');
+    } else {
+      showToast(`🔀 Moved floor to #${toFloor}`, 'cyan');
+    }
+    updateInspector();
+    renderUILists();
+  },
+  overdriveTriggered({ mult, duration }) {
+    audio.playOverdrive();
+    showToast(`🔥 OVERDRIVE RUSH! ${mult.toFixed(1)}× income for ${duration}s!`, 'gold');
+  },
+  contractClaimed({ contract, cashReward, bpReward }) {
+    audio.playContract();
+    const rewardText = bpReward ? `+${bpReward} BP` : `+${formatMoney(cashReward)}`;
+    showToast(`📋 Contract complete: ${contract.title} (${rewardText})`, 'emerald');
     renderUILists();
   },
   upgradeBought({ upgrade }) {
@@ -185,6 +210,40 @@ function updateHUD() {
     bpPill.classList.add('hidden');
   }
 
+  // Active Executive Contract pill (v1.1)
+  const cPill = $('contract-pill');
+  const cInfo = engine.getCurrentContract();
+  if (cInfo) {
+    cPill.classList.remove('hidden');
+    cPill.classList.toggle('ready', cInfo.complete);
+    const rewardTxt = cInfo.contract.rewardBlueprints
+      ? `+${cInfo.contract.rewardBlueprints} BP`
+      : `+${formatMoney(cInfo.contract.rewardCash)}`;
+    cPill.textContent = cInfo.complete
+      ? `🎁 Claim: ${cInfo.contract.title} (${rewardTxt})`
+      : `📋 ${cInfo.contract.title}: ${cInfo.current}/${cInfo.target} (${rewardTxt})`;
+  } else {
+    cPill.classList.add('hidden');
+  }
+
+  // Overdrive Rush Meter pill (v1.1)
+  const odPill = $('overdrive-pill');
+  const odFill = $('overdrive-bar-fill');
+  const odLabel = $('overdrive-label');
+  if (eco.overdriveActive) {
+    odPill.classList.remove('hidden');
+    odPill.classList.add('active');
+    odLabel.textContent = `🔥 ${eco.overdriveMult.toFixed(1)}× (${Math.ceil(eco.overdriveRemaining)}s)`;
+    odFill.style.width = `${Math.min(100, (eco.overdriveRemaining / eco.overdriveDuration) * 100)}%`;
+  } else if (s.overdriveCharge > 0.5) {
+    odPill.classList.remove('hidden');
+    odPill.classList.remove('active');
+    odLabel.textContent = `🔥 ${Math.floor(s.overdriveCharge)}%`;
+    odFill.style.width = `${Math.min(100, s.overdriveCharge)}%`;
+  } else {
+    odPill.classList.add('hidden');
+  }
+
   // Upgrade & Empire tab badges
   const affordableUpgrades = UPGRADES.filter((u) => engine.canBuyUpgrade(u.id)).length;
   const ub = $('badge-upgrades');
@@ -205,6 +264,14 @@ function updateHUD() {
   $('sel-icon').textContent = selDef.icon;
   $('sel-name').textContent = selDef.name;
   $('sel-sub').textContent = `Floor #${s.floors.length + 1} · Base +${formatMoney(selDef.baseIncome)}/s`;
+  const selPreview = $('sel-preview');
+  const previewHints = engine.previewBuildSynergies(selDef.id);
+  if (!atCap && selDef.starsReq <= s.stars && previewHints.length > 0) {
+    selPreview.textContent = `✨ ${previewHints.slice(0, 2).join(' · ')}`;
+    selPreview.classList.remove('hidden');
+  } else {
+    selPreview.classList.add('hidden');
+  }
   const bBtn = $('btn-build-selected');
   if (atCap) {
     bBtn.textContent = 'Cap Reached';
@@ -261,6 +328,7 @@ function renderBuildList() {
     const maxed = f.maxCount && count >= f.maxCount;
     const card = document.createElement('div');
     card.className = `floor-card ${selectedTypeId === f.id ? 'selected' : ''} ${locked ? 'locked' : ''}`;
+    const previewHints = (!locked && !maxed) ? engine.previewBuildSynergies(f.id) : [];
     card.innerHTML = `
       <div class="card-top">
         <div class="card-title-group">
@@ -279,6 +347,7 @@ function renderBuildList() {
         </div>
       </div>
       <div class="card-synergy-hint">${f.synergyHint}</div>
+      ${previewHints.length ? `<div><span class="card-preview-badge">✨ Next floor: ${previewHints.slice(0, 2).join(' · ')}</span></div>` : ''}
       <div class="card-footer">
         <span class="cost-label tabular-nums ${s.cash < cost ? 'cannot-afford' : ''}" data-floor-cost="${f.id}">
           ${locked ? `🔒 Requires ★${f.starsReq}` : maxed ? 'Max 1 per tower' : formatMoney(cost)}
@@ -462,6 +531,8 @@ function updateInspector() {
 
   const refund = Math.round((floor.invested || floor.paidCost) * 0.6);
   $('insp-demolish').textContent = `Demolish (+${formatMoney(refund)})`;
+  $('insp-move-up').disabled = inspectedFloorNum >= engine.state.floors.length;
+  $('insp-move-down').disabled = inspectedFloorNum <= 1;
 
   $('insp-breakdown').innerHTML = `
     <div class="insp-breakdown-row"><span>Base × Level</span><span>${formatMoney(detail.baseAtLevel)}/s</span></div>
@@ -537,6 +608,34 @@ $('insp-upgrade').addEventListener('click', () => {
     if (!res.ok) showToast(res.reason, 'danger');
   }
 });
+
+$('insp-move-up').addEventListener('click', () => {
+  if (inspectedFloorNum !== null) engine.moveFloor(inspectedFloorNum, 1);
+});
+
+$('insp-move-down').addEventListener('click', () => {
+  if (inspectedFloorNum !== null) engine.moveFloor(inspectedFloorNum, -1);
+});
+
+$('contract-pill').addEventListener('click', () => {
+  const res = engine.claimContract();
+  if (!res.ok) showToast(res.reason, 'cyan');
+});
+
+$('btn-changelog').addEventListener('click', () => {
+  $('changelog-list').innerHTML = CHANGELOG_V1_1.map((item) => `
+    <div class="changelog-item">
+      <div class="changelog-item-icon">${item.icon}</div>
+      <div>
+        <strong>${item.title}</strong>
+        <span>${item.desc}</span>
+      </div>
+    </div>
+  `).join('');
+  $('modal-changelog').classList.remove('hidden');
+});
+$('btn-close-changelog').addEventListener('click', () => $('modal-changelog').classList.add('hidden'));
+$('btn-changelog-ok').addEventListener('click', () => $('modal-changelog').classList.add('hidden'));
 
 $('insp-collect').addEventListener('click', () => {
   if (inspectedFloorNum !== null) engine.clickFloor(inspectedFloorNum);
