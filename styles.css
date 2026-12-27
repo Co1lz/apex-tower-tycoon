@@ -266,11 +266,12 @@ h1, h2, h3, h4, .brand-title {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 5px 12px;
+  padding: 5px 10px;
   border-radius: 10px;
   background: rgba(19, 27, 46, 0.72);
   border: 1px solid var(--border-subtle);
-  min-width: 96px;
+  flex: 0 0 auto;
+  min-width: 84px;
 }
 
 .metric-cash {
@@ -294,7 +295,8 @@ h1, h2, h3, h4, .brand-title {
 .metric-value-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-wrap: nowrap;
 }
 
 .metric-value {
