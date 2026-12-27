@@ -1,0 +1,17 @@
+{
+  "name": "APEX TOWER — Skyscraper Empire Tycoon",
+  "short_name": "Apex Tower",
+  "description": "Build a living cutaway skyscraper empire with elevator simulation, adjacency synergies, day/night rushes, VIP events, and prestige cities.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070a12",
+  "theme_color": "#f5c451",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

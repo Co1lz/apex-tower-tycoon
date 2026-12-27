@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>APEX TOWER — Skyscraper Empire Tycoon</title>
+  <meta name="description" content="Build a living cutaway skyscraper empire with animated elevators, floor adjacency synergies, dynamic day/night cycles, VIP arrivals, executive events, and prestige cities." />
+  <meta name="theme-color" content="#070a12" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD -->
+    <header class="top-hud" role="banner">
+      <div class="brand-cluster">
+        <img src="./icon.svg" alt="Apex Tower logo" class="brand-logo" width="34" height="34" />
+        <div class="brand-text">
+          <div class="brand-title">APEX TOWER</div>
+          <div class="brand-subtitle" id="hud-city-badge">Solstice Bay · 1×</div>
+        </div>
+      </div>
+
+      <div class="metrics-strip">
+        <div class="metric-card metric-cash" title="Available Treasury">
+          <span class="metric-label">CASH</span>
+          <span class="metric-value tabular-nums" id="hud-cash">$1,200</span>
+        </div>
+
+        <div class="metric-card metric-income" title="Total Passive Income per Second">
+          <span class="metric-label">INCOME</span>
+          <div class="metric-value-row">
+            <span class="metric-value tabular-nums" id="hud-income">+$0/s</span>
+            <span class="buff-pill hidden" id="hud-buff-pill">⚡ 1.0×</span>
+          </div>
+        </div>
+
+        <div class="metric-card" title="Tower Star Rating & Floor Cap">
+          <span class="metric-label">RATING</span>
+          <span class="metric-value metric-stars tabular-nums" id="hud-stars">★1 <small class="muted">0/8F</small></span>
+        </div>
+
+        <div class="metric-card hide-sm" title="Tenants & Elevator Dispatch Efficiency">
+          <span class="metric-label">LIFT / POP</span>
+          <span class="metric-value tabular-nums" id="hud-efficiency">100% <small class="muted">0</small></span>
+        </div>
+
+        <div class="metric-card hide-md" title="Day/Night Cycle & Demand Rush">
+          <span class="metric-label" id="hud-phase-label">MORNING</span>
+          <span class="metric-value tabular-nums" id="hud-clock">08:00</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-guide" class="icon-btn" title="Synergy Guide & Controls" aria-label="Open Guide">?</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-save-now" class="icon-btn" title="Save Game" aria-label="Save Game">💾</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-layout">
+      <!-- Interactive Tower Viewport -->
+      <section class="viewport-pane" aria-label="Skyscraper Live Viewport">
+        <canvas id="tower-canvas"></canvas>
+
+        <!-- Floating Top-Left Ticker -->
+        <div class="viewport-overlay-tl">
+          <div class="ticker-pill" id="ticker-phase">
+            <span class="pulse-dot"></span>
+            <span id="ticker-text">Grand Lobby open — build Floor #1 to start earning!</span>
+          </div>
+          <div class="synergy-pill hidden" id="synergy-pill" title="Active adjacent floor synergies">
+            ✨ <span id="synergy-count">0</span> Synergies Active
+          </div>
+          <div class="blueprint-pill hidden" id="blueprint-pill" title="Permanent Blueprint Multiplier">
+            📐 <span id="blueprint-count">0</span> BP
+          </div>
+        </div>
+
+        <!-- Floating Floor Inspector -->
+        <aside id="floor-inspector" class="floor-inspector hidden" aria-label="Floor Inspector">
+          <div class="inspector-header">
+            <div class="inspector-title-wrap">
+              <span class="inspector-icon" id="insp-icon">☕</span>
+              <div>
+                <div class="inspector-floor-tag" id="insp-floor-tag">FLOOR #1</div>
+                <h3 class="inspector-name" id="insp-name">Artisan Coffee Bar</h3>
+              </div>
+            </div>
+            <button id="insp-close" class="insp-close-btn" aria-label="Close Inspector">✕</button>
+          </div>
+
+          <div class="inspector-stats">
+            <div class="insp-stat">
+              <span>Level</span>
+              <strong id="insp-level" class="tabular-nums">Lv.1</strong>
+            </div>
+            <div class="insp-stat">
+              <span>Output</span>
+              <strong id="insp-income" class="tabular-nums accent-gold">+$14/s</strong>
+            </div>
+            <div class="insp-stat">
+              <span>Tenants</span>
+              <strong id="insp-tenants" class="tabular-nums">12</strong>
+            </div>
+          </div>
+
+          <div class="insp-breakdown" id="insp-breakdown"></div>
+          <div class="insp-synergies" id="insp-synergies"></div>
+
+          <div class="inspector-actions">
+            <button id="insp-upgrade" class="btn btn-gold btn-block">
+              Upgrade · <span id="insp-upgrade-cost" class="tabular-nums">$560</span>
+            </button>
+            <button id="insp-collect" class="btn btn-cyan btn-sm" title="Quick Cash Boost">
+              Collect Bonus
+            </button>
+            <button id="insp-demolish" class="btn btn-danger btn-sm" title="Refund 60% of total invested cost">
+              Demolish
+            </button>
+          </div>
+        </aside>
+
+        <!-- Bottom-Left Tip / VIP Hint -->
+        <div class="viewport-overlay-bl">
+          <span class="hint-chip">Click floors to inspect & boost · Drag to pan · Scroll to zoom</span>
+        </div>
+
+        <!-- Bottom-Right Camera Controls -->
+        <div class="camera-controls" role="group" aria-label="Camera Controls">
+          <button id="cam-top" class="cam-btn" title="Focus Roof / Build Slot">Top</button>
+          <button id="cam-fit" class="cam-btn" title="Fit Entire Tower">Fit</button>
+          <button id="cam-lobby" class="cam-btn" title="Focus Grand Lobby">Lobby</button>
+          <button id="cam-zoom-in" class="cam-btn" title="Zoom In">+</button>
+          <button id="cam-zoom-out" class="cam-btn" title="Zoom Out">−</button>
+        </div>
+      </section>
+
+      <!-- Right Side Control Panel -->
+      <aside class="control-panel" aria-label="Tower Management Panel">
+        <nav class="panel-tabs" role="tablist">
+          <button class="panel-tab active" data-tab="build" role="tab" aria-selected="true">
+            <span>🏗️</span> Build
+          </button>
+          <button class="panel-tab" data-tab="upgrades" role="tab" aria-selected="false">
+            <span>⚡</span> Upgrades
+            <span class="tab-badge hidden" id="badge-upgrades">0</span>
+          </button>
+          <button class="panel-tab" data-tab="empire" role="tab" aria-selected="false">
+            <span>👑</span> Empire
+            <span class="tab-badge hidden" id="badge-empire">!</span>
+          </button>
+        </nav>
+
+        <!-- BUILD TAB -->
+        <section id="tab-build" class="tab-content active" role="tabpanel">
+          <div class="selected-build-bar" id="selected-build-bar">
+            <div class="sel-info">
+              <span class="sel-icon" id="sel-icon">☕</span>
+              <div class="sel-meta">
+                <div class="sel-name" id="sel-name">Artisan Coffee Bar</div>
+                <div class="sel-sub" id="sel-sub">Floor #1 · +$14/s</div>
+              </div>
+            </div>
+            <button id="btn-build-selected" class="btn btn-gold btn-sm tabular-nums">
+              Build $400
+            </button>
+          </div>
+
+          <div class="category-pills" id="build-filters">
+            <button class="cat-pill active" data-cat="all">All</button>
+            <button class="cat-pill" data-cat="hospitality">Hospitality</button>
+            <button class="cat-pill" data-cat="commercial">Commercial</button>
+            <button class="cat-pill" data-cat="tech">Tech</button>
+            <button class="cat-pill" data-cat="luxury">Luxury</button>
+          </div>
+
+          <div class="cap-warning hidden" id="cap-warning"></div>
+          <div class="cards-list" id="build-list"></div>
+        </section>
+
+        <!-- UPGRADES TAB -->
+        <section id="tab-upgrades" class="tab-content" role="tabpanel">
+          <div class="upgrades-summary" id="upgrades-summary"></div>
+          <div class="cards-list" id="upgrades-list"></div>
+        </section>
+
+        <!-- EMPIRE TAB -->
+        <section id="tab-empire" class="tab-content" role="tabpanel">
+          <div class="empire-section" id="empire-stars"></div>
+          <div class="empire-section" id="empire-prestige"></div>
+          <div class="empire-section" id="empire-stats"></div>
+          <div class="empire-section" id="empire-achievements"></div>
+          <div class="empire-section empire-save-box">
+            <h4 class="section-heading">Save Data</h4>
+            <div class="save-actions">
+              <button id="btn-export-save" class="btn btn-ghost btn-sm">Export JSON</button>
+              <button id="btn-import-save" class="btn btn-ghost btn-sm">Import JSON</button>
+              <button id="btn-reset-save" class="btn btn-danger btn-sm">Reset Tower</button>
+            </div>
+            <input type="file" id="import-file-input" accept="application/json" class="hidden" />
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Executive Event Modal -->
+  <div id="modal-event" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="event-title">
+    <div class="modal-card event-card">
+      <div class="modal-eyebrow">EXECUTIVE BRIEFING</div>
+      <div class="event-hero">
+        <span class="event-icon" id="event-icon">⚡</span>
+        <h2 id="event-title">Executive Decision</h2>
+      </div>
+      <p class="event-body" id="event-desc"></p>
+      <div class="event-choices" id="event-choices"></div>
+    </div>
+  </div>
+
+  <!-- Offline Earnings Modal -->
+  <div id="modal-offline" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offline-title">
+    <div class="modal-card">
+      <div class="modal-eyebrow">WELCOME BACK</div>
+      <h2 id="offline-title">Your Tower Kept Earning</h2>
+      <p class="modal-desc" id="offline-desc"></p>
+      <div class="offline-amount tabular-nums" id="offline-amount">+$0</div>
+      <button id="btn-claim-offline" class="btn btn-gold btn-block">Collect Treasury</button>
+    </div>
+  </div>
+
+  <!-- Guide Modal -->
+  <div id="modal-guide" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="modal-card guide-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-eyebrow">ARCHITECTURAL HANDBOOK</div>
+          <h2 id="guide-title">Synergies, Elevators & Prestige</h2>
+        </div>
+        <button id="btn-close-guide" class="insp-close-btn" aria-label="Close Guide">✕</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-block">
+          <h4>✨ Floor Adjacency Synergies</h4>
+          <ul>
+            <li><strong>Coffee Bar</strong> + <strong>Indie Studio / FinTech</strong>: +25% to both</li>
+            <li><strong>Boutique Retail</strong>: +30% on Floors 1–3, +25% with Bistro / Holo-Arcade</li>
+            <li><strong>Sky Garden</strong>: Grants <strong>+20% Eco Boost</strong> to floors directly above & below</li>
+            <li><strong>Quantum Vault</strong>: Boosts adjacent <strong>FinTech / Indie Studio</strong> by +35%</li>
+            <li><strong>Sky Spa</strong> + <strong>Penthouse</strong>: +25% luxury synergy</li>
+            <li><strong>Executive Boardroom</strong>: +8% global boost to ALL Commercial & Tech floors</li>
+            <li><strong>Orbital Skydeck</strong> (max 1): Boosts top 3 floors +25% & summons VIP Helicopters</li>
+          </ul>
+        </div>
+        <div class="guide-block">
+          <h4>🛗 Elevators & Rush Hours</h4>
+          <p>More tenants increase lift traffic. Keep <strong>Lift Efficiency ≥ 100%</strong> by adding Elevator Shafts and High-Speed Cables for up to a <strong>1.25× revenue bonus</strong>.</p>
+          <p>Day/Night phases boost matching floors: <strong>Coffee & Tech</strong> peak mornings, <strong>Bistros</strong> peak evenings, <strong>Holo-Arcades</strong> peak at night.</p>
+          <h4>🛩️ VIPs & Shortcuts</h4>
+          <p>Click glowing <strong>VIP Helicopters</strong> or <strong>Golden Limos</strong> for instant cash jackpots! Keys: <code>1–3</code> tabs, <code>T</code> top, <code>F</code> fit, <code>L</code> lobby, <code>M</code> mute, <code>B</code> build selected.</p>
+        </div>
+      </div>
+      <button id="btn-guide-ok" class="btn btn-gold btn-block">Start Building</button>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
