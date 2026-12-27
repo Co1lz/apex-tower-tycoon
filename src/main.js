@@ -223,6 +223,11 @@ function updateHUD() {
     const cost = engine.getFloorCost(id);
     el.classList.toggle('cannot-afford', s.cash < cost);
   });
+  document.querySelectorAll('[data-quick-build]').forEach((btn) => {
+    const id = btn.dataset.quickBuild;
+    const cost = engine.getFloorCost(id);
+    btn.disabled = s.cash < cost || s.floors.length >= eco.floorCap || !Number.isFinite(cost);
+  });
   document.querySelectorAll('[data-upgrade-btn]').forEach((btn) => {
     const id = btn.dataset.upgradeBtn;
     btn.disabled = !engine.canBuyUpgrade(id);
@@ -278,7 +283,7 @@ function renderBuildList() {
         <span class="cost-label tabular-nums ${s.cash < cost ? 'cannot-afford' : ''}" data-floor-cost="${f.id}">
           ${locked ? `🔒 Requires ★${f.starsReq}` : maxed ? 'Max 1 per tower' : formatMoney(cost)}
         </span>
-        ${locked || maxed ? '' : `<button class="btn btn-gold btn-sm quick-build-btn" ${s.cash < cost || s.floors.length >= eco.floorCap ? 'disabled' : ''}>Build</button>`}
+        ${locked || maxed ? '' : `<button class="btn btn-gold btn-sm quick-build-btn" data-quick-build="${f.id}" ${s.cash < cost || s.floors.length >= eco.floorCap ? 'disabled' : ''}>Build</button>`}
       </div>
     `;
     card.addEventListener('click', (e) => {
