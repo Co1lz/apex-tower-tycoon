@@ -1,32 +1,35 @@
 /* ==========================================================================
-   APEX TOWER v1.1 — UI Pack Adapter: 05 Tactical Broadcast
-   Slate broadcast HUD, emerald left accent bars, sharp gold & tabular metrics.
+   APEX TOWER v1.1 — Custom UI Adapter: Art Deco Skyline Luxury
+   Midnight sapphire lacquer, champagne brass double frames & teal highlights.
    ========================================================================== */
 
 :root {
-  --bg-deep: var(--ui-bg);
-  --bg-panel: #121822;
-  --bg-card: #182130;
-  --bg-card-hover: #1f2a3d;
-  --border-subtle: var(--ui-border);
-  --border-gold: rgba(245, 158, 11, 0.52);
-  --border-cyan: rgba(16, 185, 129, 0.5);
-  --text-primary: var(--ui-text);
-  --text-secondary: var(--ui-text-muted);
-  --text-muted: var(--ui-text-dim);
-  --gold: var(--ui-secondary);
-  --gold-bright: #fcd34d;
-  --cyan: var(--ui-primary);
-  --emerald: var(--ui-primary);
-  --danger: var(--ui-danger);
-  --radius-md: 4px;
-  --radius-sm: 3px;
+  --bg-deep: #08101c;
+  --bg-panel: rgba(12, 23, 40, 0.94);
+  --bg-card: rgba(18, 32, 54, 0.92);
+  --bg-card-hover: rgba(24, 43, 71, 0.96);
+  --border-subtle: rgba(230, 190, 106, 0.28);
+  --border-gold: rgba(230, 190, 106, 0.72);
+  --border-cyan: rgba(45, 212, 191, 0.56);
+  --text-primary: #f8f4e8;
+  --text-secondary: #c2b8a3;
+  --text-muted: #7c8596;
+  --gold: #e6be6a;
+  --gold-bright: #f7d88b;
+  --cyan: #2dd4bf;
+  --emerald: #2dd4bf;
+  --danger: #f06464;
+  --radius-md: 2px;
+  --radius-sm: 2px;
 }
 
 .top-hud {
-  background: linear-gradient(90deg, #0e1a18 0%, #121822 100%);
-  border-bottom: 2px solid var(--ui-primary);
-  border-left: 4px solid var(--ui-primary);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(230, 190, 106, 0.16) 0%, transparent 65%),
+    linear-gradient(180deg, #101f36 0%, #091220 100%);
+  border-bottom: 2px solid #e6be6a;
+  border-left: none;
+  box-shadow: inset 0 -1px 0 rgba(247, 216, 139, 0.35), 0 8px 24px rgba(0, 0, 0, 0.52);
 }
 
 .brand-title,
@@ -34,7 +37,9 @@
 .inspector-name,
 .card-name {
   font-family: var(--ui-font-display);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8f4e8;
 }
 
 .metric-card,
@@ -46,17 +51,18 @@
 .stat-row,
 .insp-stat,
 .mini-stat {
-  border-radius: 4px;
-  border-color: var(--ui-border-strong);
-  border-top-width: 2px;
+  border-radius: 2px;
+  border: 1px solid rgba(230, 190, 106, 0.44);
+  background: linear-gradient(180deg, rgba(16, 30, 52, 0.94), rgba(9, 17, 30, 0.96));
+  box-shadow: inset 0 0 0 1px rgba(247, 216, 139, 0.12), 0 8px 22px rgba(0, 0, 0, 0.46);
 }
 
 .metric-cash {
-  border-top-color: var(--ui-secondary);
+  border-top: 2px solid #f7d88b;
 }
 
 .metric-income {
-  border-top-color: var(--ui-primary);
+  border-top: 2px solid #2dd4bf;
 }
 
 .version-pill,
@@ -67,19 +73,21 @@
 .blueprint-pill,
 .buff-pill,
 .hint-chip {
-  border-radius: 3px;
-  border-color: rgba(148, 163, 184, 0.28);
+  border-radius: 2px;
+  border: 1px solid rgba(230, 190, 106, 0.42);
+  background: rgba(8, 16, 28, 0.9);
   font-family: var(--ui-font-mono);
 }
 
 .panel-tabs {
-  background: #0a0f16;
-  border-bottom: 2px solid var(--ui-border-strong);
+  background: #070f1b;
+  border-bottom: 1px solid rgba(230, 190, 106, 0.5);
 }
 
 .panel-tab.active {
-  color: var(--ui-primary);
-  box-shadow: inset 0 -2px 0 var(--ui-primary);
+  color: #f7d88b;
+  background: rgba(230, 190, 106, 0.12);
+  box-shadow: inset 0 -2px 0 #f7d88b;
 }
 
 .btn,
@@ -88,36 +96,40 @@
 .cat-pill,
 .city-pill,
 .choice-btn {
-  border-radius: 3px;
+  border-radius: 2px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
 
 .btn-gold {
-  background: var(--ui-secondary);
-  color: #140d02;
-  border-color: var(--ui-secondary);
+  background: linear-gradient(180deg, #f7d88b 0%, #c99c47 100%);
+  color: #141008;
+  border: 1px solid #ffebb5;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
 }
 
 .btn-cyan {
-  background: var(--ui-primary);
-  color: #03150e;
-  border-color: var(--ui-primary);
+  background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%);
+  color: #031513;
+  border: 1px solid #99f6e4;
 }
 
 .overdrive-bar-bg,
 .progress-bar-bg {
-  border-radius: 2px;
-  background: #070a0f;
+  border-radius: 1px;
+  background: #060c15;
+  border: 1px solid rgba(230, 190, 106, 0.34);
 }
 
 .overdrive-bar-fill,
 .progress-bar-fill {
-  border-radius: 1px;
+  border-radius: 0;
+  background: linear-gradient(90deg, #e6be6a, #2dd4bf);
 }
 
 .toast {
-  border-radius: 3px;
-  border-left: 4px solid var(--ui-primary);
-  background: #121822;
+  border-radius: 2px;
+  border: 1px solid rgba(230, 190, 106, 0.6);
+  border-left: 4px solid #e6be6a;
+  background: #0f1b2e;
 }
